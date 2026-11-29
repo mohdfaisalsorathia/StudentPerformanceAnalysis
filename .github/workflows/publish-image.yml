@@ -1,0 +1,74 @@
+name: Publish Docker image
+
+on:
+  workflow_run:
+    workflows: ["Student Performance CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python scripts/train_pipeline.py
+      - run: >-
+          python scripts/run_gate.py
+          --candidate models/candidate.joblib
+          --champion models/baseline.joblib
+          --data data/student_performance.csv
+          --output models/publish_metrics.json
+      - run: >-
+          python scripts/deploy_model.py
+          --candidate models/candidate.joblib
+          --baseline models/baseline.joblib
+          --data data/student_performance.csv
+          --directory models/deployed
+      - run: python scripts/prepare_container.py --directory models/deployed --data data/student_performance.csv
+      - name: Set lowercase image tag
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:sha-${SOURCE_SHA}" >> "$GITHUB_ENV"
+      - name: Build Docker image
+        run: |
+          docker build -t "$IMAGE" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$SOURCE_SHA" .
+      - name: Smoke test container over HTTP
+        run: |
+          docker run -d --name student-perf-check -p 127.0.0.1:8765:8765 "$IMAGE"
+          python scripts/smoke_container.py --output models/container_smoke.json
+      - name: Push image to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+      - name: Cleanup container
+        if: always()
+        run: docker rm -f student-perf-check || true

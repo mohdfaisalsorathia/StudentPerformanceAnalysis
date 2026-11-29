@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Performance Early Warning</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/assets/style.css" />
+</head>
+<body>
+  <header>
+    <h1><img src="/assets/icon.svg" alt="" width="28" height="28" /> Student Performance Early Warning</h1>
+    <nav>
+      <a href="/docs">API Docs</a>
+      <a href="/health">Health JSON</a>
+      <a href="/openapi.json">OpenAPI</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="grid-4">
+      <div class="card"><h2>Active Model</h2><div class="stat" id="model-name">-</div></div>
+      <div class="card"><h2>Release</h2><div class="stat" id="release-id">-</div></div>
+      <div class="card"><h2>Threshold</h2><div class="stat" id="threshold">-</div></div>
+      <div class="card"><h2>Replay Accuracy</h2><div class="stat" id="session-acc">-</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Validation Replay Controls</h2>
+      <div class="controls">
+        <select id="replay-mode">
+          <option value="balanced">Balanced (50% At-Risk)</option>
+          <option value="natural">Natural Distribution</option>
+          <option value="at_risk">At-Risk Only</option>
+          <option value="pass">On-Track Only</option>
+        </select>
+        <button id="toggle-replay">Start Replay</button>
+        <button id="step-replay" class="secondary">Step 1 Student</button>
+        <button id="reload-model" class="secondary">Reload Model</button>
+        <button id="export-csv" class="secondary">Export Feed CSV</button>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Custom Student Prediction</h2>
+        <form id="custom-form">
+          <div class="form-grid">
+            <label>G1 (0-20)<input type="number" name="G1" value="10" min="0" max="20" required /></label>
+            <label>G2 (0-20)<input type="number" name="G2" value="9" min="0" max="20" required /></label>
+            <label>Failures (0-4)<input type="number" name="failures" value="1" min="0" max="4" required /></label>
+            <label>Absences (0-93)<input type="number" name="absences" value="8" min="0" max="93" required /></label>
+            <label>Study Time (1-4)<input type="number" name="studytime" value="2" min="1" max="4" required /></label>
+            <label>Age (15-22)<input type="number" name="age" value="17" min="15" max="22" required /></label>
+            <label>Medu (0-4)<input type="number" name="Medu" value="2" min="0" max="4" required /></label>
+            <label>Fedu (0-4)<input type="number" name="Fedu" value="2" min="0" max="4" required /></label>
+            <label>Higher Ed?
+              <select name="higher"><option value="yes">yes</option><option value="no">no</option></select>
+            </label>
+            <label>School Support?
+              <select name="schoolsup"><option value="no">no</option><option value="yes">yes</option></select>
+            </label>
+          </div>
+          <div class="controls" style="margin-top:12px;">
+            <button type="submit">Predict Risk</button>
+          </div>
+        </form>
+        <pre id="custom-result">Submit a student profile to inspect risk score and decision.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Recent Decisions</h2>
+        <table>
+          <thead>
+            <tr><th>#</th><th>G1/G2</th><th>Score</th><th>Decision</th><th>Actual</th><th>Latency</th></tr>
+          </thead>
+          <tbody id="feed-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

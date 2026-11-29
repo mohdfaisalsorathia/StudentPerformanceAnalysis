@@ -1,0 +1,72 @@
+name: Student Performance CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: src
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m ruff check .
+      - run: python -m pytest -q
+      - run: python scripts/train_quick.py
+      - run: >-
+          python scripts/run_gate.py
+          --candidate models/ci/candidate.joblib
+          --champion models/ci/reference.joblib
+          --data data/student_performance.csv
+          --output models/ci/metrics_summary.json
+      - run: >-
+          python scripts/deploy_model.py
+          --candidate models/ci/candidate.joblib
+          --baseline models/ci/reference.joblib
+          --data data/student_performance.csv
+          --directory models/ci/deployed
+      - run: >-
+          python scripts/smoke_api.py
+          --directory models/ci/deployed
+          --data data/student_performance.csv
+          --output models/ci/api_smoke.json
+      - name: Stage the checked model for Docker (Linux)
+        if: runner.os == 'Linux'
+        run: python scripts/prepare_container.py --directory models/ci/deployed --data data/student_performance.csv
+      - name: Build and start Docker (Linux)
+        if: runner.os == 'Linux'
+        run: docker compose up --build -d --wait --wait-timeout 60
+      - name: Check predictions over real HTTP (Linux)
+        if: runner.os == 'Linux'
+        run: python scripts/smoke_container.py --output models/ci/container_smoke.json
+      - name: Stop Docker (Linux)
+        if: always() && runner.os == 'Linux'
+        run: docker compose down
+      - name: Verify DVC in isolated environment
+        shell: python
+        run: |
+          import os, pathlib, subprocess, sys
+          subprocess.run([sys.executable, '-m', 'venv', '.venv-dvc'], check=True)
+          py = str(pathlib.Path('.venv-dvc') / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'))
+          subprocess.run([py, '-m', 'pip', 'install', '-r', 'requirements-dvc.txt'], check=True)
+          subprocess.run([py, 'scripts/dvc_demo.py', '--data', 'data/student_performance.csv', '--output', 'models/ci/dvc_demo.json'], check=True)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-artifacts-${{ matrix.os }}
+          path: |
+            models/ci/*.json
+            models/ci/deployed/*
+          if-no-files-found: warn

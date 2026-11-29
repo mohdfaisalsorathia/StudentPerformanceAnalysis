@@ -1,0 +1,28 @@
+seed: 42
+
+data:
+  path: data/student_performance.csv
+  version: student-v1
+  train_fraction: 0.60
+  val_fraction: 0.20
+  test_fraction: 0.20
+
+costs:
+  missed_at_risk: 3000
+  false_alarm: 100
+
+alert_budget_per_cohort: 0.35
+
+thresholds:
+  min: 0.05
+  max: 0.95
+  count: 91
+  min_precision: 0.70
+
+gate:
+  min_pr_auc: 0.75
+  min_precision: 0.70
+  min_recall: 0.70
+  max_cost: 250.0
+
+demo_note: 'Student Performance At-Risk Early Warning MLOps'

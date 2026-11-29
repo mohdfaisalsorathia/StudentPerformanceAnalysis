@@ -1,0 +1,18 @@
+.git
+.venv
+.venv-dvc
+.pytest_cache
+.ruff_cache
+__pycache__
+models
+mlruns
+mlartifacts
+mlflow.db*
+.runtime
+data/*.csv
+!data/student_performance.csv
+STUDENT_ENGINEERED (1).csv
+tests
+notebooks
+docs
+.github

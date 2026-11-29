@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Reference — Student Performance</title>
+  <link rel="stylesheet" href="/assets/style.css" />
+</head>
+<body>
+  <header>
+    <h1>API Reference (Offline)</h1>
+    <nav><a href="/">Dashboard</a><a href="/openapi.json">OpenAPI JSON</a></nav>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Endpoints</h2>
+      <ul>
+        <li><code>GET /health</code> — Active model, release ID, decision threshold, dataset version.</li>
+        <li><code>GET /api/model</code> — Full release manifest and validation replay stats.</li>
+        <li><code>GET /api/samples?mode=balanced&amp;offset=0&amp;count=1</code> — Deterministic validation samples.</li>
+        <li><code>POST /predict</code> — Score a single student record (target columns forbidden).</li>
+        <li><code>POST /api/reload</code> — Reload the active release from disk.</li>
+      </ul>
+      <pre>curl -X POST http://127.0.0.1:8765/predict -H "Content-Type: application/json" -d "{\"age\":17,\"Medu\":2,\"Fedu\":2,\"traveltime\":1,\"studytime\":2,\"failures\":1,\"famrel\":4,\"freetime\":3,\"goout\":3,\"Dalc\":1,\"Walc\":2,\"health\":4,\"absences\":8,\"G1\":9,\"G2\":8}"</pre>
+    </section>
+  </main>
+</body>
+</html>
