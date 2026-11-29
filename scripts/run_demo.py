@@ -1,6 +1,12 @@
 """Launch the local FastAPI dashboard and prediction server."""
-import uvicorn
-from student_perf.config import ROOT
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / 'src') not in sys.path:
+    sys.path.insert(0, str(ROOT / 'src'))
+
+import uvicorn  # noqa: E402
 
 
 def main():
