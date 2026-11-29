@@ -1,0 +1,236 @@
+================================================================================
+STUDENT PERFORMANCE ANALYSIS (AT-RISK EARLY WARNING) — FINAL PROJECT REPORT
+================================================================================
+Repository: https://github.com/mohdfaisalsorathia/StudentPerformanceAnalysis.git
+Dataset:    data/student_performance.csv (649 students, 44 columns)
+Target:     at_risk = 1 - Pass_Flag (1 = At-Risk / Fail: G3 < 10; 0 = On-Track / Pass: G3 >= 10)
+
+--------------------------------------------------------------------------------
+1. DATABASE VARIABLES AND THEIR MEANINGS
+--------------------------------------------------------------------------------
+The dataset contains 649 student records and 44 columns (33 base UCI Student
+Performance attributes + 11 engineered/target columns). To prevent target leakage,
+G3, Pass_Fail, Pass_Flag, Risk_Tier, and at_risk are excluded from model inputs.
+
+A. Demographics & Family Background
+- school      : Student's school ('GP' = Gabriel Pereira, 'MS' = Mousinho da Silveira)
+- sex         : Student's sex ('F' = Female, 'M' = Male)
+- age         : Student's age in years (15 to 22)
+- Age_Group   : Engineered age bucket ('15-16', '17-18', '19+')
+- address     : Home address type ('U' = Urban, 'R' = Rural)
+- famsize     : Family size ('LE3' = <= 3 members, 'GT3' = > 3 members)
+- Pstatus     : Parent cohabitation status ('T' = Living together, 'A' = Apart)
+- Medu        : Mother's education (0 = none, 1 = primary, 2 = 5th-9th, 3 = secondary, 4 = higher)
+- Fedu        : Father's education (0 = none, 1 = primary, 2 = 5th-9th, 3 = secondary, 4 = higher)
+- Parent_Edu_Avg : Engineered average of Medu and Fedu ((Medu + Fedu) / 2)
+- Mjob        : Mother's job ('teacher', 'health', 'services', 'at_home', 'other')
+- Fjob        : Father's job ('teacher', 'health', 'services', 'at_home', 'other')
+- reason      : Reason to choose this school ('home', 'reputation', 'course', 'other')
+- guardian    : Student's guardian ('mother', 'father', 'other')
+
+B. Academic, Study & Support Factors
+- traveltime  : Home to school travel time (1 = <15m, 2 = 15-30m, 3 = 30m-1h, 4 = >1h)
+- studytime   : Weekly study time (1 = <2h, 2 = 2-5h, 3 = 5-10h, 4 = >10h)
+- failures    : Number of past class failures (0 to 4)
+- Previous_Failure_Flag : Engineered binary flag (1 if failures > 0 else 0)
+- schoolsup   : Extra educational school support ('yes' / 'no')
+- famsup      : Family educational support ('yes' / 'no')
+- Support_Count : Engineered count of active supports (schoolsup + famsup, 0 to 2)
+- paid        : Extra paid classes within the course subject ('yes' / 'no')
+- activities  : Extra-curricular activities ('yes' / 'no')
+- nursery     : Attended nursery school ('yes' / 'no')
+- higher      : Wants to take higher education ('yes' / 'no')
+- internet    : Internet access at home ('yes' / 'no')
+- Internet_Flag : Engineered binary flag (1 if internet == 'yes' else 0)
+- romantic    : In a romantic relationship ('yes' / 'no')
+
+C. Lifestyle, Health & Attendance
+- famrel      : Quality of family relationships (1 = very bad to 5 = excellent)
+- freetime    : Free time after school (1 = very low to 5 = very high)
+- goout       : Going out with friends (1 = very low to 5 = very high)
+- Dalc        : Workday alcohol consumption (1 = very low to 5 = very high)
+- Walc        : Weekend alcohol consumption (1 = very low to 5 = very high)
+- Total_Alcohol : Engineered sum of Dalc + Walc (2 to 10)
+- health      : Current health status (1 = very bad to 5 = very good)
+- absences    : Number of school absences (0 to 93)
+- Absence_Level : Engineered absence tier ('No Absences', 'Low', 'Moderate', 'High')
+
+D. Early Period Grades & Target/Leakage Columns
+- G1          : First period grade (0 to 20) — used as an early-warning input feature
+- G2          : Second period grade (0 to 20) — used as an early-warning input feature
+- Grade_Trajectory : Engineered grade trend (G2 - G1)
+- G3          : Final grade (0 to 20) [TARGET SOURCE — excluded from features]
+- Pass_Fail   : 'Pass' (G3 >= 10, 549 rows) or 'Fail' (G3 < 10, 100 rows) [EXCLUDED]
+- Pass_Flag   : 1 (Pass) or 0 (Fail) [EXCLUDED]
+- Risk_Tier   : 'Low Risk' (367), 'Moderate Risk' (264), 'High Risk' (18) [EXCLUDED]
+- at_risk     : Binary target = 1 - Pass_Flag (100 at-risk / 549 on-track, 15.4%)
+
+--------------------------------------------------------------------------------
+2. MODELS USED, FINAL RESULTS & MODEL SELECTION RATIONALE
+--------------------------------------------------------------------------------
+We evaluated four pipelines in src/student_perf/models.py using identical
+preprocessing (median imputation + OneHotEncoder for categoricals, plus
+StandardScaler for Logistic Regression) and an intervention cost matrix from
+config.yaml (missed at-risk student = 3000, false alarm = 100):
+
+Validation Set Results (130 students, 20 at-risk):
+  Model                | Threshold | Accuracy | Precision | Recall |  F1   | PR-AUC | ROC-AUC | Cost/Student
+  ---------------------|-----------|----------|-----------|--------|-------|--------|---------|-------------
+  Always pass (base)   |   0.05    |  0.8462  |  0.0000   | 0.0000 | 0.000 | 0.1538 | 0.5000  |   461.54
+  Logistic Regression  |   0.83    |  0.9231  |  0.7500   | 0.7500 | 0.750 | 0.8551 | 0.9636  |   119.23
+  Random Forest        |   0.54    |  0.9462  |  0.8095   | 0.8500 | 0.829 | 0.8537 | 0.9718  |    72.31
+  LightGBM             |   0.49    |  0.9154  |  0.7143   | 0.7500 | 0.732 | 0.8623 | 0.9614  |   120.00
+
+Held-Out Test Set Results for Selected Winner (Random Forest, threshold = 0.54):
+  Accuracy: 0.8769 | Precision: 0.5833 | Recall: 0.7000 | F1: 0.6364
+  PR-AUC:   0.7538 | ROC-AUC:   0.9423 | Cost/Student: 146.15
+
+Why Random Forest Was Chosen:
+1. Lowest Validation Cost: Random Forest achieved 72.31 cost/student on validation,
+   beating Logistic Regression (119.23), LightGBM (120.00), and the Always pass
+   baseline (461.54) by over 84%.
+2. Highest Validation Recall & F1: It caught 85% of at-risk students (Recall = 0.85)
+   with 81% precision (F1 = 0.829, ROC-AUC = 0.972), maximizing early intervention
+   without exceeding the 35% cohort alert budget.
+3. Best Generalization on Small Data: With 649 total rows (389 training rows),
+   regularized Random Forest (n_estimators=100, max_depth=8, min_samples_leaf=4)
+   generalized better than LightGBM, which overfit the training set.
+
+--------------------------------------------------------------------------------
+3. WHAT IS CI/CD PIPELINING AND HOW WE IMPLEMENTED IT
+--------------------------------------------------------------------------------
+CI/CD (Continuous Integration / Continuous Delivery) automates code linting,
+testing, model validation, container building, and artifact publishing on every
+code push or pull request so broken code or regressions never reach deployment.
+
+Implementation in this Project:
+- Local CI Runner (scripts/run_ci_local.py): Runs Ruff linting, Pytest, quick
+  training, quality gate, local deployment, and FastAPI smoke tests in one command.
+- Hosted CI (.github/workflows/ci.yml): Triggers on every push and pull_request
+  across both ubuntu-latest and windows-latest:
+  1. Installs dependencies (requirements.txt)
+  2. Runs static code checks (ruff check .)
+  3. Runs automated unit/API/pipeline tests (pytest -q)
+  4. Trains candidate & baseline models (scripts/train_quick.py)
+  5. Enforces the quality gate (scripts/run_gate.py)
+  6. Creates a SHA-256 verified release (scripts/deploy_model.py)
+  7. Runs in-process FastAPI smoke tests (scripts/smoke_api.py)
+  8. On Linux: stages artifacts, builds Docker via docker compose, tests /health
+     and /predict over real HTTP (scripts/smoke_container.py), and tears down
+  9. Verifies DVC dataset versioning/restoration in an isolated venv (dvc_demo.py)
+- Continuous Delivery (.github/workflows/publish-image.yml): Triggers on main after
+  CI succeeds, trains the full pipeline, builds the Docker image, smoke-tests it
+  over HTTP, and pushes the tagged image to GitHub Container Registry (GHCR).
+
+--------------------------------------------------------------------------------
+4. WHAT IS DOCKER AND HOW WE IMPLEMENTED IT
+--------------------------------------------------------------------------------
+Docker packages an application, its runtime, system libraries, Python dependencies,
+and the verified model artifact into an isolated, reproducible container image
+that runs identically on any laptop, server, or CI runner.
+
+Implementation in this Project:
+- Dockerfile: Uses python:3.11-slim-bookworm, installs libgomp1 (required by
+  LightGBM), installs pinned serving dependencies (requirements-serving.txt),
+  copies src/, web/, config.yaml, and staged .container/ release artifacts, runs
+  as a non-root user (appuser, UID 10001), exposes port 8765, defines a
+  HEALTHCHECK on /health, and starts Uvicorn serving student_perf.api:create_app.
+- compose.yaml: Defines the student-perf-api service bound to 127.0.0.1:8765.
+- .dockerignore: Excludes .git, .venv, tests, caches, and raw notebooks from the
+  image build context to keep the container small and secure.
+- scripts/prepare_container.py & scripts/smoke_container.py: Stage the quality-
+  gated release into .container/ and verify /health and /predict over HTTP.
+
+--------------------------------------------------------------------------------
+5. WHAT IS MLFLOW AND HOW WE USE IT
+--------------------------------------------------------------------------------
+MLflow is an open-source MLOps platform for tracking machine learning experiments
+(parameters, metrics, artifacts, code versions) and managing model lifecycles in a
+central Model Registry with named aliases.
+
+Implementation in this Project (src/student_perf/registry.py):
+- Tracking Store: Uses a local SQLite backend (sqlite:///mlflow.db) and local
+  artifact directory (mlartifacts/) under experiment 'student-performance-local'.
+- Logged Metadata per Run: Estimator hyperparameters, random seed, data_version
+  (student-v1), optimal threshold, config_hash, git_commit tag, validation
+  metrics (accuracy, precision, recall, f1, pr_auc, roc_auc, cost_per_student),
+  training duration, input/output model signature, threshold.json, config.yaml,
+  and the fitted scikit-learn pipeline.
+- Model Registry & Aliases: Registers models under 'student-performance-risk' and
+  assigns 'champion' (Random Forest, v1) and 'challenger' (v2) aliases with
+  threshold, estimator, and data_version tags.
+
+--------------------------------------------------------------------------------
+6. WHAT IS A QUALITY & TEST GATE AND WHAT TESTS WE CONDUCTED
+--------------------------------------------------------------------------------
+A Quality & Test Gate is an automated checkpoint that prevents defective code or
+underperforming models from being promoted to serving/deployment.
+
+A. Quality Gate (src/student_perf/gate.py & scripts/run_gate.py):
+  Enforces configured limits from config.yaml on the validation split (never the
+  held-out test split) and compares against the current champion/baseline:
+  - PR-AUC >= 0.75
+  - Precision >= 0.70
+  - Recall >= 0.70
+  - Cost per student <= 250.00 AND <= champion cost
+  If any rule fails, deployment is blocked (exit code 1).
+
+B. Automated Tests Conducted (tests/ + scripts/):
+  - Static Linting: ruff check . (0 errors)
+  - tests/test_data.py: Verifies whitespace stripping, at_risk target creation,
+    no target leakage in FEATURES, and exact 60/20/20 stratified split sizes.
+  - tests/test_metrics.py: Verifies threshold grid search and cost metrics.
+  - tests/test_gate.py: Verifies gate accepts qualified models and blocks bad ones.
+  - tests/test_pipeline.py: Verifies end-to-end model fitting and winner selection.
+  - tests/test_api.py: Verifies /health, /api/samples, /predict, and 422 rejection
+    of leakage fields (e.g., G3).
+  - tests/test_project.py: Verifies all required project/CI/Docker files exist.
+  - All 6 pytest tests passed in 6.53s; local CI passed end-to-end in 27.65s.
+
+--------------------------------------------------------------------------------
+7. TRAIN / VALIDATION / TEST SPLIT & TRAIN VS. TEST PERFORMANCE COMPARISON
+--------------------------------------------------------------------------------
+Split Strategy Used (src/student_perf/cleaning.py):
+We used a deterministic Stratified 60% / 20% / 20% split (seed=42) on at_risk:
+  - Training set   : 389 students (60 at-risk, 15.42%)
+  - Validation set : 130 students (20 at-risk, 15.38%) — used for threshold tuning,
+                     model selection, and quality gate checks
+  - Test set       : 130 students (20 at-risk, 15.38%) — held-out unseen data
+
+Train vs. Validation vs. Test Comparison Across All Models:
+  Model               | Split | Accuracy | Precision | Recall |  F1   | PR-AUC | ROC-AUC | Cost/Student
+  --------------------|-------|----------|-----------|--------|-------|--------|---------|-------------
+  Always pass         | Train |  0.8458  |  0.0000   | 0.0000 | 0.000 | 0.1542 | 0.5000  |   462.72
+  Always pass         | Val   |  0.8462  |  0.0000   | 0.0000 | 0.000 | 0.1538 | 0.5000  |   461.54
+  Always pass         | Test  |  0.8462  |  0.0000   | 0.0000 | 0.000 | 0.1538 | 0.5000  |   461.54
+  --------------------|-------|----------|-----------|--------|-------|--------|---------|-------------
+  Logistic Regression | Train |  0.9666  |  0.9123   | 0.8667 | 0.889 | 0.9611 | 0.9919  |    62.98
+  Logistic Regression | Val   |  0.9231  |  0.7500   | 0.7500 | 0.750 | 0.8551 | 0.9636  |   119.23
+  Logistic Regression | Test  |  0.9077  |  0.7500   | 0.6000 | 0.667 | 0.6405 | 0.9241  |   187.69
+  --------------------|-------|----------|-----------|--------|-------|--------|---------|-------------
+  Random Forest       | Train |  0.9692  |  0.8429   | 0.9833 | 0.908 | 0.9864 | 0.9973  |    10.54
+  Random Forest       | Val   |  0.9462  |  0.8095   | 0.8500 | 0.829 | 0.8537 | 0.9718  |    72.31
+  Random Forest       | Test  |  0.8769  |  0.5833   | 0.7000 | 0.636 | 0.7538 | 0.9423  |   146.15
+  --------------------|-------|----------|-----------|--------|-------|--------|---------|-------------
+  LightGBM            | Train |  0.9897  |  0.9375   | 1.0000 | 0.968 | 1.0000 | 1.0000  |     1.03
+  LightGBM            | Val   |  0.9154  |  0.7143   | 0.7500 | 0.732 | 0.8623 | 0.9614  |   120.00
+  LightGBM            | Test  |  0.8615  |  0.5417   | 0.6500 | 0.591 | 0.7696 | 0.9445  |   170.00
+
+Why Training Performance Came Out Better Than Test Performance (and Why Random Forest Won):
+1. Seen vs. Unseen Data (Generalization Gap): Every learned model scores higher on
+   the training split than on the test split because its parameters were directly
+   fitted to minimize error on those 389 training students. The test set consists of
+   130 completely unseen students, so it reflects true real-world generalization.
+2. Overfitting in Boosted Trees on Small Datasets: LightGBM achieved near-perfect
+   training scores (PR-AUC = 1.000, ROC-AUC = 1.000, Recall = 1.000, Cost = 1.03),
+   meaning it memorized training noise/patterns. On unseen test data, its recall
+   dropped by 35 percentage points (to 0.650) and cost jumped to 170.00.
+3. Why Random Forest Generalized Better: Random Forest averages 100 decorrelated
+   trees with depth/leaf constraints (max_depth=8, min_samples_leaf=4), which
+   reduces variance. As a result, it maintained the highest test recall (0.700)
+   and lowest test cost (146.15) among all models, outperforming both LightGBM
+   (170.00) and Logistic Regression (187.69).
+4. Small Sample Variance: With only 20 at-risk students in the 130-row test set,
+   each individual student accounts for 5% of recall, which amplifies natural
+   variance between validation and test splits.
+================================================================================
