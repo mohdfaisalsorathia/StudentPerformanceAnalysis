@@ -25,4 +25,4 @@ gate:
   min_recall: 0.70
   max_cost: 250.0
 
-demo_note: 'Student Performance At-Risk Early Warning MLOps'
+  demo_note: "Verified MLOps pipeline configuration"
