@@ -38,7 +38,7 @@ def build_nb1():
             "import matplotlib.pyplot as plt\n"
             "import pandas as pd\n"
             "import seaborn as sns\n"
-            "from sklearn.metrics import PrecisionRecallDisplay, RocCurveDisplay, confusion_matrix\n\n"
+            "from sklearn.metrics import PrecisionRecallDisplay, RocCurveDisplay\n\n"
             "from student_perf.cleaning import clean_data, stratified_split\n"
             "from student_perf.config import load_config\n"
             "from student_perf.evaluate import metrics\n"
