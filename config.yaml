@@ -25,4 +25,11 @@ gate:
   min_recall: 0.70
   max_cost: 250.0
 
-  demo_note: "Verified MLOps pipeline configuration"
+demo_note: "Student Performance At-Risk Early Warning MLOps"
+
+mlflow:
+  experiment_name: student-performance-local
+  model_name: student-performance-risk
+  # Set MLFLOW_TRACKING_URI (e.g. https://dagshub.com/mohdfaisalsorathia/StudentPerformanceAnalysis.mlflow)
+  # and MLFLOW_TRACKING_USERNAME / MLFLOW_TRACKING_PASSWORD to log to a remote MLflow server.
+  tracking_uri: ""

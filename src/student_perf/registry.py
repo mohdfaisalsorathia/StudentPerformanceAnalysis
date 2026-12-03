@@ -13,47 +13,70 @@ import pandas as pd
 from mlflow import MlflowClient
 from mlflow.models import infer_signature
 
-from student_perf.config import ROOT, config_hash
+from student_perf.config import ROOT, config_hash, load_config
 from student_perf.features import FEATURES, NUMERIC
 from student_perf.models import fit_models, select_model
 
 MODEL_NAME = 'student-performance-risk'
 
 
-def setup_tracking():
-    """Configure local SQLite MLflow tracking and return (client, experiment_id)."""
+def resolve_tracking_uri(config=None):
+    """Use MLFLOW_TRACKING_URI env var or config.yaml remote URI; fallback to local SQLite."""
+    env_uri = os.environ.get('MLFLOW_TRACKING_URI', '').strip()
+    if env_uri:
+        return env_uri
+    cfg = config or load_config()
+    cfg_uri = str(cfg.get('mlflow', {}).get('tracking_uri', '')).strip()
+    if cfg_uri:
+        return cfg_uri
+    return 'sqlite:///mlflow.db'
+
+
+def setup_tracking(config=None):
+    """Configure remote or local MLflow tracking and return (client, experiment_id)."""
     os.chdir(ROOT)
-    mlflow.set_tracking_uri('sqlite:///mlflow.db')
+    cfg = config or load_config()
+    uri = resolve_tracking_uri(cfg)
+    mlflow.set_tracking_uri(uri)
     client = MlflowClient()
-    experiment = client.get_experiment_by_name('student-performance-local')
+    exp_name = cfg.get('mlflow', {}).get('experiment_name', 'student-performance-local')
+    experiment = client.get_experiment_by_name(exp_name)
     if experiment is None:
-        experiment_id = client.create_experiment(
-            'student-performance-local',
-            artifact_location=(ROOT / 'mlartifacts').as_uri(),
-        )
+        kwargs = {}
+        if uri.startswith('sqlite:///') or uri.startswith('file:'):
+            kwargs['artifact_location'] = (ROOT / 'mlartifacts').as_uri()
+        experiment_id = client.create_experiment(exp_name, **kwargs)
     else:
         experiment_id = experiment.experiment_id
     mlflow.set_experiment(experiment_id=experiment_id)
     return client, experiment_id
 
 
-def _git_commit():
-    try:
-        return subprocess.check_output(
-            ['git', 'rev-parse', 'HEAD'],
-            cwd=ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return 'uncommitted'
+def _git_provenance():
+    def _git(args):
+        try:
+            return subprocess.check_output(
+                ['git', *args],
+                cwd=ROOT,
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            return 'unknown'
+
+    return {
+        'git_commit': _git(['rev-parse', 'HEAD']),
+        'git_branch': _git(['rev-parse', '--abbrev-ref', 'HEAD']),
+        'git_dirty': str(bool(_git(['status', '--porcelain']))),
+    }
 
 
 def track_models(train, validation, config):
-    """Train candidate models and log parameters, metrics, and artifacts to MLflow."""
-    client, experiment_id = setup_tracking()
+    """Train candidate models and log parameters, metrics, provenance, and artifacts to MLflow."""
+    client, experiment_id = setup_tracking(config)
     bundles, comparison = fit_models(train, validation, config)
-    commit = _git_commit()
+    provenance = _git_provenance()
+    commit = provenance['git_commit']
     requirements = [
         f'{name}=={importlib.metadata.version(name)}'
         for name in [
@@ -81,7 +104,7 @@ def track_models(train, validation, config):
                 'missed_at_risk_cost': config['costs']['missed_at_risk'],
                 'false_alarm_cost': config['costs']['false_alarm'],
             })
-            mlflow.set_tags({'git_commit': commit, 'config_hash': config_hash()})
+            mlflow.set_tags({**provenance, 'config_hash': config_hash()})
             mlflow.log_metrics(bundle['validation_metrics'])
             mlflow.log_metric('train_seconds', float(comparison.loc[name, 'train_seconds']))
 

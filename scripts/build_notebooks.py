@@ -99,14 +99,19 @@ def build_nb2():
     code = nbf.v4.new_code_cell
     return _nb([
         md(
-            '# 02 — MLOps Workflow: MLflow Tracking, Quality Gate & FastAPI Serving\n\n'
-            'Demonstrates end-to-end MLOps on the student performance dataset:\n'
-            '1. Experiment tracking & model registry (`champion` / `challenger` aliases) in MLflow\n'
-            '2. Quality-gated release verification (`check_gate`)\n'
-            '3. Atomic local deployment (`deploy`) and FastAPI inference (`TestClient`)'
+            '# 02 — MLOps Workflow: Git Provenance, Remote MLflow, Quality Gate & Serving\n\n'
+            'All model training, Git provenance, MLflow experiment tracking, and model registry '
+            'operations are driven from this notebook (no duplicate standalone training script):\n'
+            '1. **Git Provisioning & Provenance**: tie every run to `git_commit`, `git_branch`, `config_hash`, and `data_version`\n'
+            '2. **MLflow Tracking & Registry**: connect to a remote MLflow server via `MLFLOW_TRACKING_URI` '
+            '(e.g. DagsHub `https://dagshub.com/mohdfaisalsorathia/StudentPerformanceAnalysis.mlflow`) or fall back to local `sqlite:///mlflow.db`\n'
+            '3. **Quality Gate & Atomic Deployment**: verify validation limits and promote `models/deployed/`\n'
+            '4. **FastAPI Inference Check**: test `/health`, `/api/samples`, and `/predict`'
         ),
+        md('## 1. Git Provenance & MLflow Server Connection'),
         code(
             "import json\n"
+            "import subprocess\n"
             "import sys\n"
             "from pathlib import Path\n\n"
             "ROOT = Path.cwd().resolve()\n"
@@ -116,11 +121,24 @@ def build_nb2():
             "    sys.path.insert(0, str(ROOT / 'src'))\n\n"
             "import pandas as pd\n"
             "from student_perf.cleaning import clean_data, stratified_split\n"
-            "from student_perf.config import load_config\n"
+            "from student_perf.config import config_hash, load_config\n"
             "from student_perf.features import add_features\n"
             "from student_perf.models import save_bundle\n"
-            "from student_perf.registry import alias_table, register_candidates, track_models\n\n"
+            "from student_perf.registry import (\n"
+            "    alias_table,\n"
+            "    register_candidates,\n"
+            "    resolve_tracking_uri,\n"
+            "    track_models,\n"
+            ")\n\n"
             "config = load_config(ROOT / 'config.yaml')\n"
+            "git_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()\n"
+            "git_branch = subprocess.check_output(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=ROOT, text=True).strip()\n"
+            "tracking_uri = resolve_tracking_uri(config)\n"
+            "print(f'Git Branch: {git_branch} | Commit: {git_commit[:10]} | Config Hash: {config_hash()}')\n"
+            "print(f'Data Version: {config[\"data\"][\"version\"]} | MLflow Tracking URI: {tracking_uri}')"
+        ),
+        md('## 2. Train Models, Log to MLflow & Register Champion / Challenger'),
+        code(
             "raw = pd.read_csv(ROOT / config['data']['path'])\n"
             "df = add_features(clean_data(raw), config)\n"
             "train, validation, test = stratified_split(df, config)\n\n"
@@ -129,7 +147,7 @@ def build_nb2():
             "print(f'Best model: {best} | Champion v{champ_v} | Challenger v{chall_v}')\n"
             "alias_table(client)"
         ),
-        md('## Quality Gate & Local Deployment'),
+        md('## 3. Quality Gate & Atomic Local Deployment'),
         code(
             "from student_perf.deployment import deploy\n"
             "from student_perf.gate import check_gate, evaluate_bundle\n\n"
