@@ -10,14 +10,12 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. Execute the notebooks (EDA, modeling, Git provenance, MLflow tracking & deployment)
-python scripts/run_all.py
+# 1. Train models, log to MLflow, register champion/challenger, and generate plots
+python scripts/train_pipeline.py
 
-# 2. (Optional) Connect to a remote MLflow server on the web (e.g. DagsHub):
-#    set MLFLOW_TRACKING_URI=https://dagshub.com/mohdfaisalsorathia/StudentPerformanceAnalysis.mlflow
-#    set MLFLOW_TRACKING_USERNAME=<your_dagshub_username>
-#    set MLFLOW_TRACKING_PASSWORD=<your_dagshub_token>
-#    and re-run: python scripts/run_all.py
+# 2. Run quality gate and deploy locally
+python scripts/run_gate.py
+python scripts/deploy_model.py
 
 # 3. Start FastAPI + Dashboard on http://127.0.0.1:8765
 python scripts/run_demo.py

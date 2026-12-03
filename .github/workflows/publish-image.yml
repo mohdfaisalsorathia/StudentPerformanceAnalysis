@@ -38,7 +38,7 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python scripts/run_all.py
+      - run: python scripts/train_pipeline.py
       - run: >-
           python scripts/run_gate.py
           --candidate models/candidate.joblib
